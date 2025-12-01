@@ -1,0 +1,34 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16
+    container_name: cinema_db
+    environment:
+      POSTGRES_USER: cinema
+      POSTGRES_PASSWORD: cinema
+      POSTGRES_DB: cinema
+    ports:
+      - "5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  app:
+    image: python:3.11-slim
+    container_name: cinema_app
+    working_dir: /app
+    command: bash -c "pip install --no-cache-dir -r requirements.txt && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://cinema:cinema@db:5432/cinema
+      JWT_SECRET_KEY: supersecret
+      JWT_ALGORITHM: HS256
+    depends_on:
+      - db
+
+volumes:
+  db_data:
+
