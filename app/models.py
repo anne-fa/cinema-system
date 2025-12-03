@@ -82,6 +82,7 @@ class Session(Base):
     hall_id: Mapped[int] = mapped_column(ForeignKey("halls.id", ondelete="CASCADE"), nullable=False)
     start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_time: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    ticket_price: Mapped[Numeric] = mapped_column(Numeric(10, 2), nullable=False, default=500)
 
     film: Mapped[Film] = relationship("Film", back_populates="sessions")
     hall: Mapped[Hall] = relationship("Hall", back_populates="sessions")
@@ -133,7 +134,7 @@ class Employee(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str] = mapped_column(String(50), nullable=True)
-    role: Mapped[str] = mapped_column(String(50), nullable=False)  # admin, cashier, controller
+    role: Mapped[str] = mapped_column(String(50), nullable=False)
 
 
 class Shift(Base):

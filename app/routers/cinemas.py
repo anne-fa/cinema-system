@@ -1,6 +1,4 @@
-"""
-Публичные эндпоинты для просмотра кинотеатров.
-"""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -23,10 +21,7 @@ router = APIRouter(prefix="/cinemas", tags=["cinemas"])
 
 @router.get("/", response_model=list[CinemaRead])
 def list_cinemas(db: Session = Depends(get_db)):
-    """
-    Публичный эндпоинт для получения списка кинотеатров
-    с агрегированной информацией.
-    """
+   
     cinemas = db.query(Cinema).all()
     return [
         CinemaRead(

@@ -4,6 +4,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 import os
 
+from sqlalchemy import inspect, text
+
 from app.db import Base, engine
 from app.routers import (
     auth,
@@ -23,7 +25,6 @@ from app.routers import (
 def create_app() -> FastAPI:
     app = FastAPI(title="Cinema System")
 
-    # CORS для фронтенда
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -32,8 +33,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    # Инициализация БД (для учебного проекта можно автосоздать таблицы)
+
     Base.metadata.create_all(bind=engine)
+    _ensure_ticket_price_column()
 
     app.include_router(auth.router)
     app.include_router(films.router)
@@ -47,11 +49,11 @@ def create_app() -> FastAPI:
     app.include_router(control_notify.router)
     app.include_router(employees.router)
 
-    # Статические файлы фронтенда
+    
     frontend_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend")
     
     if os.path.exists(frontend_dir):
-        # Монтируем статические файлы
+  
         css_dir = os.path.join(frontend_dir, "css")
         js_dir = os.path.join(frontend_dir, "js")
         
@@ -60,6 +62,11 @@ def create_app() -> FastAPI:
         
         if os.path.exists(js_dir):
             app.mount("/static/js", StaticFiles(directory=js_dir), name="static_js")
+        
+        
+        img_dir = os.path.join(frontend_dir, "img")
+        if os.path.exists(img_dir):
+            app.mount("/static/img", StaticFiles(directory=img_dir), name="static_img")
 
     @app.get("/", response_class=HTMLResponse)
     def root():
@@ -68,7 +75,7 @@ def create_app() -> FastAPI:
             with open(frontend_index, "r", encoding="utf-8") as f:
                 return f.read()
         
-        # Fallback если фронтенд не найден
+     
         return """
         <!DOCTYPE html>
         <html>
@@ -130,9 +137,9 @@ def create_app() -> FastAPI:
                     <p>Это API для управления сетью кинотеатров. Используйте ссылки ниже для доступа к документации и API.</p>
                 </div>
                 <div class="links">
-                    <a href="/docs">📚 Swagger UI (Интерактивная документация)</a>
-                    <a href="/redoc">📖 ReDoc (Альтернативная документация)</a>
-                    <a href="/health">💚 Проверка здоровья системы</a>
+                    <a href="/docs"> Swagger UI (Интерактивная документация)</a>
+                    <a href="/redoc"> ReDoc (Альтернативная документация)</a>
+                    <a href="/health"> Проверка здоровья системы</a>
                 </div>
                 <div class="version">Версия: 1.0.0</div>
             </div>
@@ -145,6 +152,17 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     return app
+
+
+def _ensure_ticket_price_column() -> None:
+    insp = inspect(engine)
+    columns = [col["name"] for col in insp.get_columns("sessions")]
+    if "ticket_price" not in columns:
+        with engine.connect() as conn:
+            conn.execute(
+                text("ALTER TABLE sessions ADD COLUMN ticket_price NUMERIC(10, 2) NOT NULL DEFAULT 500")
+            )
+            conn.commit()
 
 
 app = create_app()

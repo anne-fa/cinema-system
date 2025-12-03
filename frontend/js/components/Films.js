@@ -35,6 +35,18 @@ function Films({ onSelectFilm }) {
         return <div className="alert alert-error">{error}</div>;
     }
 
+
+    const posterMap = {
+        "Матрица": "/static/img/posters/матрица.jpeg",
+        "Интерстеллар": "/static/img/posters/постер интер.jpeg",
+        "Криминальное чтиво": "/static/img/posters/постер чтиво.jpeg",
+        "Форрест Гамп": "/static/img/posters/постер форест .jpeg",
+        "Начало": "/static/img/posters/постер начало.jpeg",
+        "Бойцовский клуб": "/static/img/posters/постер клуб.jpeg",
+    };
+
+    const defaultPoster = "/static/img/posters/default.svg";
+
     return (
         <div>
             <h2 className="card-title">Каталог фильмов</h2>
@@ -42,24 +54,33 @@ function Films({ onSelectFilm }) {
                 <div className="alert alert-info">Фильмы не найдены</div>
             ) : (
                 <div className="films-grid">
-                    {films.map((film) => (
-                        <div
-                            key={film.id}
-                            className="film-card"
-                            onClick={() => onSelectFilm && onSelectFilm(film)}
-                        >
-                            <div className="film-poster">
-                                <i className="fas fa-film"></i>
-                            </div>
-                            <div className="film-info">
-                                <h3 className="film-title">{film.title}</h3>
-                                <div className="film-meta">
-                                    <span className="badge badge-primary">{film.genre}</span>
-                                    <span>{film.duration_minutes} мин</span>
+                    {films.map((film) => {
+                        const poster = film.poster_url || posterMap[film.title] || defaultPoster;
+                        return (
+                            <div
+                                key={film.id}
+                                className="film-card"
+                                onClick={() => onSelectFilm && onSelectFilm(film)}
+                            >
+                                <div className="film-poster">
+                                    <img
+                                        src={encodeURI(poster)}
+                                        alt={film.title}
+                                        className="film-poster-img"
+                                        loading="lazy"
+                                        onError={(e) => { e.target.onerror = null; e.target.src = defaultPoster; }}
+                                    />
+                                </div>
+                                <div className="film-info">
+                                    <h3 className="film-title">{film.title}</h3>
+                                    <div className="film-meta">
+                                        <span className="badge badge-primary">{film.genre}</span>
+                                        <span>{film.duration_minutes} мин</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

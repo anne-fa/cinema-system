@@ -10,6 +10,27 @@ function AllSessions({ cinemaId, filmId }) {
         loadData();
     }, [cinemaId, filmId]);
 
+    const buildFilters = (mode = 'week') => {
+        const filters = {};
+        if (cinemaId) filters.cinema_id = cinemaId;
+        if (filmId) filters.film_id = filmId;
+
+        if (mode === 'week') {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const weekLater = new Date(today);
+            weekLater.setDate(weekLater.getDate() + 7);
+            filters.date_from = today.toISOString();
+            filters.date_to = weekLater.toISOString();
+        } else if (mode === 'upcoming') {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            filters.date_from = today.toISOString();
+        }
+
+        return filters;
+    };
+
     const loadData = async () => {
         try {
             setLoading(true);
@@ -18,21 +39,14 @@ function AllSessions({ cinemaId, filmId }) {
             const filmsData = await api.getFilms();
             setFilms(filmsData);
             
-            // Загружаем сеансы
-            // Загружаем сеансы на ближайшие 7 дней
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const weekLater = new Date(today);
-            weekLater.setDate(weekLater.getDate() + 7);
-            
-            const filters = {
-                date_from: today.toISOString(),
-                date_to: weekLater.toISOString()
-            };
-            if (cinemaId) filters.cinema_id = cinemaId;
-            if (filmId) filters.film_id = filmId;
-            
-            const sessionsData = await api.getSessions(filters);
+            let sessionsData = await api.getSessions(buildFilters('week'));
+            if (sessionsData.length === 0) {
+                sessionsData = await api.getSessions(buildFilters('upcoming'));
+            }
+            if (sessionsData.length === 0) {
+                sessionsData = await api.getSessions(buildFilters(null));
+            }
+            sessionsData.sort((a, b) => new Date(a.start_time) - new Date(b.start_time));
             setSessions(sessionsData);
             setError('');
         } catch (err) {
@@ -109,19 +123,31 @@ function AllSessions({ cinemaId, filmId }) {
                                             className="session-item"
                                             style={{ flex: '0 0 auto', minWidth: '200px' }}
                                         >
-                                            <div className="session-info">
-                                                <div className="session-time">
-                                                    {new Date(session.start_time).toLocaleTimeString('ru-RU', {
-                                                        hour: '2-digit',
-                                                        minute: '2-digit'
-                                                    })}
-                                                </div>
-                                                <div className="session-details">
-                                                    Зал {session.hall_id}
+                                                <div className="session-info">
+                                                    <div className="session-time">
+                                                        {new Date(session.start_time).toLocaleTimeString('ru-RU', {
+                                                            hour: '2-digit',
+                                                            minute: '2-digit'
+                                                        })}
+                                                    </div>
+                                                    <div className="session-details">
+                                                        {session.cinema_name ? (
+                                                            <>
+                                                                <div><strong>{session.cinema_name}</strong></div>
+                                                                {session.cinema_address && <div>{session.cinema_address}</div>}
+                                                                <div>Зал {session.hall_number ?? session.hall_id}</div>
+                                                                <div>Цена: {Number(session.ticket_price || 0).toFixed(2)} ₽</div>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <div>Зал {session.hall_id}</div>
+                                                                <div>Цена: {Number(session.ticket_price || 0).toFixed(2)} ₽</div>
+                                                            </>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    ))}
+                                        ))}
                                 </div>
                             </div>
                         ))}
@@ -131,4 +157,3 @@ function AllSessions({ cinemaId, filmId }) {
         </div>
     );
 }
-

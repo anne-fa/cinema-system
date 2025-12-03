@@ -44,32 +44,33 @@ class ApiClient {
 
         try {
             const response = await fetch(url, config);
-            
-            // Пытаемся получить JSON ответ, даже если есть ошибка
-            let data;
-            try {
-                data = await response.json();
-            } catch {
-                // Если не JSON, используем текст ошибки
-                const text = await response.text();
-                throw new Error(text || `HTTP error! status: ${response.status}`);
-            }
-            
-            if (!response.ok) {
-                // Обрабатываем детали ошибки валидации Pydantic
-                let errorMessage = data.detail || `HTTP error! status: ${response.status}`;
-                
-                // Если это массив ошибок валидации (от Pydantic)
-                if (Array.isArray(data.detail)) {
-                    errorMessage = data.detail.map(err => {
-                        const field = err.loc ? err.loc.join('.') : '';
-                        return `${field}: ${err.msg}`;
-                    }).join(', ');
+            const responseText = await response.text();
+            let data = null;
+            if (responseText) {
+                try {
+                    data = JSON.parse(responseText);
+                } catch {
+                    // оставляем data = null, будем использовать текст ошибки
                 }
-                
+            }
+
+            if (!response.ok) {
+                let errorMessage = `HTTP error! status: ${response.status}`;
+                if (data && data.detail) {
+                    errorMessage = data.detail;
+                    if (Array.isArray(data.detail)) {
+                        errorMessage = data.detail.map(err => {
+                            const field = err.loc ? err.loc.join('.') : '';
+                            return `${field}: ${err.msg}`;
+                        }).join(', ');
+                    }
+                } else if (responseText) {
+                    errorMessage = responseText;
+                }
+
                 throw new Error(errorMessage);
             }
-            
+
             return data;
         } catch (error) {
             console.error('API request failed:', error);
@@ -215,6 +216,30 @@ class ApiClient {
         });
     }
 
+    async getAdminSessions() {
+        return this.request('/admin/sessions/');
+    }
+
+    async createSession(sessionData) {
+        return this.request('/admin/sessions/', {
+            method: 'POST',
+            body: JSON.stringify(sessionData),
+        });
+    }
+
+    async updateSession(sessionId, sessionData) {
+        return this.request(`/admin/sessions/${sessionId}`, {
+            method: 'PUT',
+            body: JSON.stringify(sessionData),
+        });
+    }
+
+    async deleteSession(sessionId) {
+        return this.request(`/admin/sessions/${sessionId}`, {
+            method: 'DELETE',
+        });
+    }
+
     // Employees & shifts (admin)
     async getEmployees() {
         return this.request('/admin/employees');
@@ -251,6 +276,12 @@ class ApiClient {
         });
     }
 
+    async deleteShift(shiftId) {
+        return this.request(`/admin/shifts/${shiftId}`, {
+            method: 'DELETE',
+        });
+    }
+
     // Ticket validation (for controllers & admins)
     async validateTicket(ticketNumber) {
         const params = new URLSearchParams();
@@ -278,4 +309,3 @@ class ApiClient {
 
 // Создаем экземпляр API клиента
 const api = new ApiClient();
-

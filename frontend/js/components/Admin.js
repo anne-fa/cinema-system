@@ -5,6 +5,7 @@ function Admin() {
     const [films, setFilms] = useState([]);
     const [cinemas, setCinemas] = useState([]);
     const [halls, setHalls] = useState([]);
+    const [sessions, setSessions] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [shifts, setShifts] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -17,6 +18,58 @@ function Admin() {
     const [salesGroupBy, setSalesGroupBy] = useState('film');
     const [salesDateFrom, setSalesDateFrom] = useState('');
     const [salesDateTo, setSalesDateTo] = useState('');
+
+    const toDateTimeLocalValue = (value) => {
+        if (!value) return '';
+        const date = new Date(value);
+        const tzOffset = date.getTimezoneOffset();
+        const local = new Date(date.getTime() - tzOffset * 60000);
+        return local.toISOString().slice(0, 16);
+    };
+
+    const handleSessionFieldChange = (name, value, options = {}) => {
+        let processedValue = value;
+        if (options.isNumber) {
+            processedValue = value === '' ? '' : Number(value);
+        }
+        if (options.isDate) {
+            processedValue = value ? new Date(value).toISOString() : '';
+        }
+
+        let updated = {
+            ...formData,
+            [name]: processedValue,
+        };
+
+        if (
+            activeTab === 'sessions' &&
+            (name === 'film_id' || name === 'start_time') &&
+            updated.film_id &&
+            updated.start_time
+        ) {
+            const film = films.find((f) => f.id === Number(updated.film_id));
+            if (film) {
+                const start = new Date(updated.start_time);
+                const end = new Date(start.getTime() + film.duration_minutes * 60000);
+                updated.end_time = end.toISOString();
+            }
+        }
+
+        setFormData(updated);
+    };
+
+    const handleSimpleFieldChange = (field, value) => {
+        let processedValue = value;
+        if (field.isDate) {
+            processedValue = value ? new Date(value).toISOString() : '';
+        } else if (field.type === 'number') {
+            processedValue = value === '' ? '' : Number(value);
+        }
+        setFormData((prev) => ({
+            ...prev,
+            [field.name]: processedValue,
+        }));
+    };
 
     useEffect(() => {
         loadData();
@@ -34,6 +87,17 @@ function Admin() {
             } else if (activeTab === 'halls') {
                 const data = await api.getHalls();
                 setHalls(data);
+            } else if (activeTab === 'sessions') {
+                const [sessionsData, filmsData, hallsData, cinemasData] = await Promise.all([
+                    api.getAdminSessions(),
+                    api.getFilms(),
+                    api.getHalls(),
+                    api.getCinemas(),
+                ]);
+                setSessions(sessionsData);
+                setFilms(filmsData);
+                setHalls(hallsData);
+                setCinemas(cinemasData);
             } else if (activeTab === 'employees') {
                 const data = await api.getEmployees();
                 setEmployees(data);
@@ -61,7 +125,23 @@ function Admin() {
 
     const handleCreate = () => {
         setEditingItem(null);
-        setFormData({});
+        if (activeTab === 'sessions') {
+            setFormData({
+                film_id: films[0]?.id || '',
+                hall_id: halls[0]?.id || '',
+                start_time: '',
+                end_time: '',
+                ticket_price: 500,
+            });
+        } else if (activeTab === 'shifts') {
+            setFormData({
+                employee_id: '',
+                start_time: '',
+                end_time: '',
+            });
+        } else {
+            setFormData({});
+        }
         setShowModal(true);
     };
 
@@ -79,6 +159,10 @@ function Admin() {
                 await api.deleteFilm(id);
             } else if (activeTab === 'cinemas') {
                 await api.deleteCinema(id);
+            } else if (activeTab === 'sessions') {
+                await api.deleteSession(id);
+            } else if (activeTab === 'shifts') {
+                await api.deleteShift(id);
             }
             loadData();
         } catch (err) {
@@ -112,8 +196,43 @@ function Admin() {
                     await api.createEmployee(formData);
                 }
             } else if (activeTab === 'shifts') {
-                if (!editingItem) {
-                    await api.createShift(formData);
+                const payload = {
+                    employee_id:
+                        formData.employee_id === '' || formData.employee_id === undefined
+                            ? ''
+                            : Number(formData.employee_id),
+                    start_time: formData.start_time || '',
+                    end_time: formData.end_time || '',
+                };
+                if (!payload.employee_id || !payload.start_time || !payload.end_time) {
+                    alert('Заполните все поля смены');
+                    return;
+                }
+                await api.createShift(payload);
+            } else if (activeTab === 'sessions') {
+                const payload = {
+                    film_id: formData.film_id ? Number(formData.film_id) : 0,
+                    hall_id: formData.hall_id ? Number(formData.hall_id) : 0,
+                    start_time: formData.start_time || '',
+                    end_time: formData.end_time || '',
+                    ticket_price:
+                        formData.ticket_price === '' || formData.ticket_price === undefined
+                            ? ''
+                            : Number(formData.ticket_price),
+                };
+                if (!payload.film_id || !payload.hall_id || !payload.start_time || !payload.end_time) {
+                    alert('Заполните все поля сеанса');
+                    return;
+                }
+                if (!payload.ticket_price || payload.ticket_price <= 0) {
+                    alert('Укажите стоимость билета (больше 0)');
+                    return;
+                }
+
+                if (editingItem) {
+                    await api.updateSession(editingItem.id, payload);
+                } else {
+                    await api.createSession(payload);
                 }
             }
             setShowModal(false);
@@ -268,6 +387,95 @@ function Admin() {
         </div>
     );
 
+    const renderSessionsTab = () => {
+        const filmMap = {};
+        films.forEach((film) => {
+            filmMap[film.id] = film;
+        });
+        const hallMap = {};
+        halls.forEach((hall) => {
+            hallMap[hall.id] = hall;
+        });
+        const cinemaMap = {};
+        cinemas.forEach((cinema) => {
+            cinemaMap[cinema.id] = cinema;
+        });
+
+        return (
+            <div>
+                <div className="card-header">
+                    <h2 className="card-title">Сеансы</h2>
+                    <button className="btn btn-primary" onClick={handleCreate}>
+                        <i className="fas fa-plus"></i> Добавить сеанс
+                    </button>
+                </div>
+                {loading ? (
+                    <div className="loading">
+                        <div className="spinner"></div>
+                    </div>
+                ) : (
+                    <table className="table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Фильм</th>
+                                <th>Кинотеатр / Зал</th>
+                                <th>Начало</th>
+                                <th>Конец</th>
+                                <th>Цена</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {sessions.length === 0 && (
+                                <tr>
+                                    <td colSpan="6" style={{ textAlign: 'center', padding: '1rem' }}>
+                                        Сеансы не найдены
+                                    </td>
+                                </tr>
+                            )}
+                            {sessions.map((session) => {
+                                const film = filmMap[session.film_id];
+                                const hall = hallMap[session.hall_id];
+                                const cinema = hall ? cinemaMap[hall.cinema_id] : null;
+                                return (
+                                    <tr key={session.id}>
+                                        <td>{session.id}</td>
+                                        <td>{film ? film.title : `ID ${session.film_id}`}</td>
+                                        <td>
+                                            {cinema ? cinema.name : `Кинотеатр #${hall?.cinema_id || '-'}`}
+                                            <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
+                                                Зал {hall?.number || session.hall_id}
+                                            </div>
+                                        </td>
+                                        <td>{new Date(session.start_time).toLocaleString('ru-RU')}</td>
+                                        <td>{new Date(session.end_time).toLocaleString('ru-RU')}</td>
+                                        <td>{Number(session.ticket_price || 0).toFixed(2)} ₽</td>
+                                        <td>
+                                            <button
+                                                className="btn btn-secondary"
+                                                onClick={() => handleEdit(session)}
+                                                style={{ marginRight: '0.5rem' }}
+                                            >
+                                                Изменить
+                                            </button>
+                                            <button
+                                                className="btn btn-danger"
+                                                onClick={() => handleDelete(session.id)}
+                                            >
+                                                Удалить
+                                            </button>
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                )}
+            </div>
+        );
+    };
+
     const renderEmployeesTab = () => (
         <div>
             <div className="card-header">
@@ -341,6 +549,7 @@ function Admin() {
                             <th>ID сотрудника</th>
                             <th>Начало смены</th>
                             <th>Конец смены</th>
+                            <th>Действия</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -350,6 +559,14 @@ function Admin() {
                                 <td>{sh.employee_id}</td>
                                 <td>{new Date(sh.start_time).toLocaleString('ru-RU')}</td>
                                 <td>{new Date(sh.end_time).toLocaleString('ru-RU')}</td>
+                                <td>
+                                    <button
+                                        className="btn btn-danger"
+                                        onClick={() => handleDelete(sh.id)}
+                                    >
+                                        Удалить
+                                    </button>
+                                </td>
                             </tr>
                         ))}
                     </tbody>
@@ -508,6 +725,133 @@ function Admin() {
     const renderModal = () => {
         if (!showModal) return null;
 
+        if (activeTab === 'sessions') {
+            const hasData = films.length > 0 && halls.length > 0;
+            const cinemasMap = {};
+            cinemas.forEach((c) => {
+                cinemasMap[c.id] = c;
+            });
+            return (
+                <div className="modal-overlay" onClick={() => setShowModal(false)}>
+                    <div className="modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h2 className="modal-title">
+                                {editingItem ? 'Редактировать сеанс' : 'Создать сеанс'}
+                            </h2>
+                            <button
+                                className="modal-close"
+                                onClick={() => setShowModal(false)}
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        {hasData ? (
+                            <form onSubmit={handleSubmit}>
+                                <div className="form-group">
+                                    <label className="form-label">Фильм</label>
+                                    <select
+                                        className="form-control"
+                                        value={formData.film_id ?? ''}
+                                        onChange={(e) =>
+                                            handleSessionFieldChange('film_id', e.target.value, { isNumber: true })
+                                        }
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            Выберите фильм
+                                        </option>
+                                        {films.map((film) => (
+                                            <option key={film.id} value={film.id}>
+                                                {film.title}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Зал</label>
+                                    <select
+                                        className="form-control"
+                                        value={formData.hall_id ?? ''}
+                                        onChange={(e) =>
+                                            handleSessionFieldChange('hall_id', e.target.value, { isNumber: true })
+                                        }
+                                        required
+                                    >
+                                        <option value="" disabled>
+                                            Выберите зал
+                                        </option>
+                                        {halls.map((hall) => {
+                                            const cinemaName = cinemasMap[hall.cinema_id]?.name;
+                                            return (
+                                                <option key={hall.id} value={hall.id}>
+                                                    {cinemaName ? `${cinemaName} — ` : ''}
+                                                    Зал {hall.number}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Начало сеанса</label>
+                                    <input
+                                        type="datetime-local"
+                                        className="form-control"
+                                        value={toDateTimeLocalValue(formData.start_time)}
+                                        onChange={(e) =>
+                                            handleSessionFieldChange('start_time', e.target.value, { isDate: true })
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Окончание сеанса</label>
+                                    <input
+                                        type="datetime-local"
+                                        className="form-control"
+                                        value={toDateTimeLocalValue(formData.end_time)}
+                                        onChange={(e) =>
+                                            handleSessionFieldChange('end_time', e.target.value, { isDate: true })
+                                        }
+                                        required
+                                    />
+                                </div>
+                                <div className="form-group">
+                                    <label className="form-label">Цена билета (₽)</label>
+                                    <input
+                                        type="number"
+                                        className="form-control"
+                                        value={formData.ticket_price ?? ''}
+                                        onChange={(e) =>
+                                            handleSessionFieldChange('ticket_price', e.target.value, { isNumber: true })
+                                        }
+                                        min="1"
+                                        step="10"
+                                        required
+                                    />
+                                </div>
+                                <div className="modal-footer">
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        onClick={() => setShowModal(false)}
+                                    >
+                                        Отмена
+                                    </button>
+                                    <button type="submit" className="btn btn-primary">
+                                        Сохранить
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <div className="alert alert-info">
+                                Перед созданием сеансов добавьте хотя бы один фильм и зал.
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
         let fields = [];
         if (activeTab === 'films') {
             fields = [
@@ -538,8 +882,8 @@ function Admin() {
         } else if (activeTab === 'shifts') {
             fields = [
                 { name: 'employee_id', label: 'ID сотрудника', type: 'number', required: true },
-                { name: 'start_time', label: 'Начало смены (ISO)', type: 'text', required: true },
-                { name: 'end_time', label: 'Конец смены (ISO)', type: 'text', required: true },
+                { name: 'start_time', label: 'Начало смены', type: 'datetime-local', required: true, isDate: true },
+                { name: 'end_time', label: 'Конец смены', type: 'datetime-local', required: true, isDate: true },
             ];
         }
 
@@ -565,16 +909,12 @@ function Admin() {
                                     type={field.type}
                                     className="form-control"
                                     name={field.name}
-                                    value={formData[field.name] || ''}
-                                    onChange={(e) =>
-                                        setFormData({
-                                            ...formData,
-                                            [field.name]:
-                                                field.type === 'number'
-                                                    ? Number(e.target.value)
-                                                    : e.target.value,
-                                        })
+                                    value={
+                                        field.isDate
+                                            ? toDateTimeLocalValue(formData[field.name])
+                                            : formData[field.name] ?? ''
                                     }
+                                    onChange={(e) => handleSimpleFieldChange(field, e.target.value)}
                                     required={field.required}
                                 />
                             </div>
@@ -620,6 +960,12 @@ function Admin() {
                         Залы
                     </button>
                     <button
+                        className={`btn ${activeTab === 'sessions' ? 'btn-primary' : 'btn-secondary'}`}
+                        onClick={() => setActiveTab('sessions')}
+                    >
+                        Сеансы
+                    </button>
+                    <button
                         className={`btn ${activeTab === 'employees' ? 'btn-primary' : 'btn-secondary'}`}
                         onClick={() => setActiveTab('employees')}
                     >
@@ -647,6 +993,7 @@ function Admin() {
                 {activeTab === 'films' && renderFilmsTab()}
                 {activeTab === 'cinemas' && renderCinemasTab()}
                 {activeTab === 'halls' && renderHallsTab()}
+                {activeTab === 'sessions' && renderSessionsTab()}
                 {activeTab === 'employees' && renderEmployeesTab()}
                 {activeTab === 'shifts' && renderShiftsTab()}
                 {activeTab === 'validate' && renderTicketValidationTab()}
@@ -656,4 +1003,3 @@ function Admin() {
         </div>
     );
 }
-

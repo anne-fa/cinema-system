@@ -7,14 +7,16 @@ from sqlalchemy.orm import Session
 from app.db import SessionLocal
 from app.models import Film, Cinema, Hall, Seat, Session as SessionModel
 
+NETWORK_NAME = "NeoCinema"
+
 
 def init_data():
     db = SessionLocal()
     try:
-        # Очистка существующих данных (опционально)
-        print("Создание тестовых данных...")
+       
+        print(f"Создание тестовых данных для сети {NETWORK_NAME}...")
 
-        # 1. Создаем фильмы
+  
         films_data = [
             {"title": "Матрица", "genre": "Фантастика", "duration_minutes": 136},
             {"title": "Интерстеллар", "genre": "Фантастика", "duration_minutes": 169},
@@ -37,7 +39,7 @@ def init_data():
                 films.append(film)
                 print(f"Создан фильм: {film.title}")
 
-        # 2. Создаем кинотеатры
+      
         cinemas_data = [
             {
                 "name": "Кинотеатр Центральный",
@@ -72,10 +74,11 @@ def init_data():
                 cinemas.append(cinema)
                 print(f"Создан кинотеатр: {cinema.name}")
 
-        # 3. Создаем залы для каждого кинотеатра
+    
         halls = []
+        cinema_halls = {}
         for cinema in cinemas:
-            # Создаем по 2 зала для каждого кинотеатра
+            
             for hall_num in [1, 2]:
                 existing = db.query(Hall).filter(
                     Hall.cinema_id == cinema.id,
@@ -84,6 +87,7 @@ def init_data():
                 if existing:
                     print(f"Зал {hall_num} в кинотеатре '{cinema.name}' уже существует")
                     halls.append(existing)
+                    cinema_halls.setdefault(cinema.id, []).append(existing)
                 else:
                     seats_count = 80 if hall_num == 1 else 120
                     hall = Hall(
@@ -95,6 +99,7 @@ def init_data():
                     db.add(hall)
                     db.flush()
                     halls.append(hall)
+                    cinema_halls.setdefault(cinema.id, []).append(hall)
                     print(f"Создан зал {hall.number} в кинотеатре '{cinema.name}'")
 
                     # Создаем места в зале
@@ -106,38 +111,44 @@ def init_data():
                         db.add(seat)
                     print(f"  Создано {seats_count} мест в зале {hall.number}")
 
-        # 4. Создаем сеансы
+        
         now = datetime.now()
-        # Округляем до следующего часа
+        
         base_time = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
 
         sessions_data = []
-        for day_offset in range(7):  # На неделю вперед
+        for day_offset in range(7):  
             day_start = base_time + timedelta(days=day_offset)
-            
-            for hall in halls[:2]:  # Только первые 2 зала каждого кинотеатра
-                film = films[day_offset % len(films)]  # Ротация фильмов
-                
-                # Создаем 3-4 сеанса в день для каждого зала
-                for session_num in range(3):
-                    start_hour = 10 + session_num * 4  # 10:00, 14:00, 18:00
-                    start_time = day_start.replace(hour=start_hour)
-                    end_time = start_time + timedelta(minutes=film.duration_minutes)
-                    
-                    # Проверяем конфликты
-                    conflict = db.query(SessionModel).filter(
-                        SessionModel.hall_id == hall.id,
-                        SessionModel.start_time < end_time,
-                        SessionModel.end_time > start_time
-                    ).first()
-                    
-                    if not conflict:
-                        sessions_data.append({
-                            "film_id": film.id,
-                            "hall_id": hall.id,
-                            "start_time": start_time,
-                            "end_time": end_time
-                        })
+
+            for cinema in cinemas:
+                halls_for_cinema = sorted(
+                    cinema_halls.get(cinema.id, []),
+                    key=lambda h: h.number
+                )[:2]  
+
+                for hall in halls_for_cinema:
+                    film = films[(day_offset + hall.id) % len(films)]  
+
+                   
+                    for session_num in range(3):
+                        start_hour = 10 + session_num * 4  # 10:00, 14:00, 18:00
+                        start_time = day_start.replace(hour=start_hour)
+                        end_time = start_time + timedelta(minutes=film.duration_minutes)
+
+                       
+                        conflict = db.query(SessionModel).filter(
+                            SessionModel.hall_id == hall.id,
+                            SessionModel.start_time < end_time,
+                            SessionModel.end_time > start_time
+                        ).first()
+
+                        if not conflict:
+                            sessions_data.append({
+                                "film_id": film.id,
+                                "hall_id": hall.id,
+                                "start_time": start_time,
+                                "end_time": end_time
+                            })
 
         created_sessions = []
         for session_data in sessions_data:
@@ -155,7 +166,7 @@ def init_data():
                 print(f"Создан сеанс: {film_title} в зале {session_data['hall_id']} в {session_data['start_time']}")
 
         db.commit()
-        print("\n✅ Тестовые данные успешно созданы!")
+    
         print(f"  - Фильмов: {len(films)}")
         print(f"  - Кинотеатров: {len(cinemas)}")
         print(f"  - Залов: {len(halls)}")
@@ -163,7 +174,7 @@ def init_data():
 
     except Exception as e:
         db.rollback()
-        print(f"❌ Ошибка при создании данных: {e}")
+        print(f" Ошибка при создании данных: {e}")
         raise
     finally:
         db.close()
@@ -171,4 +182,3 @@ def init_data():
 
 if __name__ == "__main__":
     init_data()
-

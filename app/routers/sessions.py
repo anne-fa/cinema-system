@@ -6,12 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Session as SessionModel, Film, Hall, Ticket, Seat
-from app.schemas import SessionRead
+from app.schemas import SessionRead, SessionReadExtended
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
 
-@router.get("/", response_model=list[SessionRead])
+@router.get("/", response_model=list[SessionReadExtended])
 def list_sessions(
     db: Session = Depends(get_db),
     cinema_id: Optional[int] = None,
@@ -28,7 +28,37 @@ def list_sessions(
         q = q.filter(SessionModel.start_time <= date_to)
     if cinema_id:
         q = q.join(Hall).filter(Hall.cinema_id == cinema_id)
-    return q.all()
+    sessions = q.all()
+
+    result = []
+    for s in sessions:
+        hall = None
+        cinema = None
+        try:
+            hall = s.hall
+        except Exception:
+            hall = None
+
+        if hall is not None:
+            try:
+                cinema = hall.cinema
+            except Exception:
+                cinema = None
+
+        result.append({
+            "id": s.id,
+            "film_id": s.film_id,
+            "hall_id": s.hall_id,
+            "start_time": s.start_time,
+            "end_time": s.end_time,
+            "ticket_price": float(s.ticket_price),
+            "hall_number": getattr(hall, 'number', None),
+            "cinema_id": getattr(cinema, 'id', None),
+            "cinema_name": getattr(cinema, 'name', None),
+            "cinema_address": getattr(cinema, 'address', None),
+        })
+
+    return result
 
 
 @router.get("/{session_id}/free-seats")
@@ -37,10 +67,8 @@ def get_free_seats(session_id: int, db: Session = Depends(get_db)):
     if not session:
         return {"free_seat_ids": [], "all_seats": []}
     
-    # все места в зале
     seats = db.query(Seat).filter(Seat.hall_id == session.hall_id).all()
     
-    # уже занятые или забронированные места
     taken = db.query(Ticket.seat_id).filter(
         Ticket.session_id == session_id,
         (Ticket.is_paid == True) | (Ticket.is_reserved == True),
@@ -49,7 +77,6 @@ def get_free_seats(session_id: int, db: Session = Depends(get_db)):
     
     free_seat_ids = [s.id for s in seats if s.id not in taken_ids]
     
-    # Возвращаем информацию о всех местах и свободных
     all_seats_info = [
         {
             "id": s.id,

@@ -8,7 +8,6 @@ function Tickets({ session, onClose }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
-    const [price, setPrice] = useState(500); // Базовая цена
 
     useEffect(() => {
         if (session) {
@@ -69,7 +68,6 @@ function Tickets({ session, onClose }) {
             const ticketData = {
                 session_id: session.id,
                 seat_id: selectedSeat.id,
-                price: price,
                 is_reserved: false,
             };
 
@@ -157,17 +155,9 @@ function Tickets({ session, onClose }) {
                             {selectedSeat && (
                                 <div className="card mt-3">
                                     <h3>Выбранное место: {selectedSeat.number}</h3>
-                                    <div className="form-group">
-                                        <label className="form-label">Цена (руб.)</label>
-                                        <input
-                                            type="number"
-                                            className="form-control"
-                                            value={price}
-                                            onChange={(e) => setPrice(Number(e.target.value))}
-                                            min="0"
-                                            step="10"
-                                        />
-                                    </div>
+                                    <p className="mb-2">
+                                        Стоимость билета: <strong>{Number(session.ticket_price || 0).toFixed(2)} ₽</strong>
+                                    </p>
                                     <button
                                         className="btn btn-success"
                                         onClick={handleBuyTicket}
@@ -184,4 +174,3 @@ function Tickets({ session, onClose }) {
         </div>
     );
 }
-

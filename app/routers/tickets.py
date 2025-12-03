@@ -24,9 +24,7 @@ _CANCEL_MINUTES_BEFORE_SESSION = 30
 
 
 def _ticket_to_detail(ticket: Ticket, viewer: Viewer | None = None) -> TicketDetail:
-    """
-    Утилита для преобразования ORM-объекта билета в Pydantic-модель с расширенной информацией.
-    """
+    
 
     session = ticket.session
     hall: Hall = session.hall
@@ -56,7 +54,7 @@ def buy_ticket(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    # Проверка существования сеанса и места
+  
     session = db.query(SessionModel).get(payload.session_id)
     seat = db.query(Seat).get(payload.seat_id)
     if not session or not seat or seat.hall_id != session.hall_id:
@@ -67,7 +65,7 @@ def buy_ticket(
         viewer_id=current_user.id,
         session_id=payload.session_id,
         seat_id=payload.seat_id,
-        price=payload.price,
+        price=session.ticket_price,
         is_paid=not payload.is_reserved,
         is_reserved=payload.is_reserved,
     )
@@ -76,7 +74,7 @@ def buy_ticket(
         db.commit()
     except IntegrityError:
         db.rollback()
-        # Нарушение уникальности (session_id, seat_id) => место уже занято
+
         raise HTTPException(status_code=409, detail="Seat is already booked for this session")
 
     db.refresh(ticket)
@@ -88,9 +86,7 @@ def list_my_tickets(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    История покупок и бронирований текущего пользователя.
-    """
+    
 
     tickets = (
         db.query(Ticket)
@@ -109,14 +105,7 @@ def cancel_reservation(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """
-    Отмена бронирования билета пользователем.
-
-    Разрешено только для:
-    - своих билетов
-    - забронированных (is_reserved=True, is_paid=False)
-    - не позднее, чем за _CANCEL_MINUTES_BEFORE_SESSION минут до начала сеанса.
-    """
+    
 
     ticket: Ticket | None = db.query(Ticket).get(ticket_id)
     if not ticket or ticket.viewer_id != current_user.id:
@@ -142,7 +131,7 @@ def cancel_reservation(
             detail=f"Reservation can be cancelled no later than {_CANCEL_MINUTES_BEFORE_SESSION} minutes before session start",
         )
 
-    # Удаляем билет, освобождая место
+    
     db.delete(ticket)
     db.commit()
 

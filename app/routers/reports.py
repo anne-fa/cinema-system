@@ -32,11 +32,7 @@ def sales_stats(
     date_from: datetime | None = Query(None),
     date_to: datetime | None = Query(None),
 ):
-    """
-    Агрегированная статистика продаж с возможностью фильтрации по датам.
-    Фильтрация выполняется по дате создания билета (Ticket.created_at).
-    """
-
+    
     base_filter = [Ticket.is_paid == True]
     if date_from:
         base_filter.append(Ticket.created_at >= date_from)
@@ -60,7 +56,7 @@ def sales_stats(
             .filter(*base_filter)
             .group_by(Cinema.name)
         )
-    else:  # session
+    else:
         q = (
             db.query(SessionModel.id.label("session_id"), func.sum(Ticket.price).label("total"))
             .join(Ticket, Ticket.session_id == SessionModel.id)

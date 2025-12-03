@@ -99,83 +99,93 @@ function App() {
         }
     };
 
+    const goHome = () => {
+        setCurrentPage('home');
+        setHomeTab('films');
+        setSelectedFilm(null);
+        setSelectedCinema(null);
+        setSelectedSession(null);
+    };
+
+    const handleLogout = () => {
+        logout();
+        goHome();
+    };
+
     return (
         <div>
             <nav className="navbar">
                 <div className="navbar-content">
-                    <div className="navbar-brand">
-                        <i className="fas fa-film"></i>
-                        Система управления кинотеатрами
+                    <div className={`navbar-brand ${!user ? 'navbar-brand-centered' : ''}`}>
+                        <div className="brand-simple">NEOCINEMA</div>
                     </div>
-                    <ul className="navbar-nav">
-                        <li>
-                            <a
-                                href="#"
-                                className={currentPage === 'home' ? 'active' : ''}
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    setCurrentPage('home');
-                                    setSelectedFilm(null);
-                                }}
-                            >
-                                <i className="fas fa-home"></i> Главная
-                            </a>
-                        </li>
-                        {user && (
-                            <>
+                    {(user || isAdmin()) && (
+                        <ul className="navbar-nav">
+                            {user && (
+                                <>
+                                    <li>
+                                        <a
+                                            href="#"
+                                            className={currentPage === 'profile' ? 'active' : ''}
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                setCurrentPage('profile');
+                                            }}
+                                        >
+                                            <i className="fas fa-user-circle"></i> Профиль
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a
+                                            href="#"
+                                            className={currentPage === 'my-tickets' ? 'active' : ''}
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                setCurrentPage('my-tickets');
+                                            }}
+                                        >
+                                            <i className="fas fa-ticket-alt"></i> Мои билеты
+                                        </a>
+                                    </li>
+                                </>
+                            )}
+                            {isAdmin() && (
                                 <li>
                                     <a
                                         href="#"
-                                        className={currentPage === 'profile' ? 'active' : ''}
+                                        className={currentPage === 'admin' ? 'active' : ''}
                                         onClick={(e) => {
                                             e.preventDefault();
-                                            setCurrentPage('profile');
+                                            setCurrentPage('admin');
                                         }}
                                     >
-                                        <i className="fas fa-user-circle"></i> Профиль
+                                        <i className="fas fa-cog"></i> Админ-панель
                                     </a>
                                 </li>
-                                <li>
-                                    <a
-                                        href="#"
-                                        className={currentPage === 'my-tickets' ? 'active' : ''}
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            setCurrentPage('my-tickets');
-                                        }}
-                                    >
-                                        <i className="fas fa-ticket-alt"></i> Мои билеты
-                                    </a>
-                                </li>
-                            </>
-                        )}
-                        {isAdmin() && (
-                            <li>
-                                <a
-                                    href="#"
-                                    className={currentPage === 'admin' ? 'active' : ''}
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        setCurrentPage('admin');
-                                    }}
-                                >
-                                    <i className="fas fa-cog"></i> Админ-панель
-                                </a>
-                            </li>
-                        )}
-                    </ul>
+                            )}
+                        </ul>
+                    )}
                     <div className="navbar-user">
+                        {currentPage !== 'home' && (
+                            <button
+                                className="btn btn-secondary"
+                                onClick={goHome}
+                                style={{ marginRight: '0.5rem' }}
+                            >
+                                <i className="fas fa-film"></i> Каталог
+                            </button>
+                        )}
                         {user ? (
                             <div className="user-info">
                                 <span>
-                                    <i className="fas fa-user"></i> {user.full_name}
+                                    {user.full_name}
                                     {isAdmin() && (
                                         <span className="badge badge-success" style={{ marginLeft: '0.5rem' }}>
                                             {user.role}
                                         </span>
                                     )}
                                 </span>
-                                <button className="btn btn-secondary" onClick={logout}>
+                                <button className="btn btn-secondary" onClick={handleLogout}>
                                     Выйти
                                 </button>
                             </div>
@@ -201,4 +211,3 @@ function App() {
         </div>
     );
 }
-

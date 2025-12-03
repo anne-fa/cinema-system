@@ -26,6 +26,7 @@ class SessionBase(BaseModel):
     hall_id: int
     start_time: datetime
     end_time: datetime
+    ticket_price: float = 500.0
 
 
 class SessionCreate(SessionBase):
@@ -34,6 +35,16 @@ class SessionCreate(SessionBase):
 
 class SessionRead(SessionBase):
     id: int
+
+    class Config:
+        from_attributes = True
+
+
+class SessionReadExtended(SessionRead):
+    hall_number: Optional[int] = None
+    cinema_id: Optional[int] = None
+    cinema_name: Optional[str] = None
+    cinema_address: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -70,7 +81,6 @@ class TokenData(BaseModel):
 class TicketBase(BaseModel):
     session_id: int
     seat_id: int
-    price: float
 
 
 class TicketCreate(TicketBase):
@@ -115,4 +125,3 @@ class ViewerUpdate(BaseModel):
 
     full_name: Optional[str] = None
     phone: Optional[str] = None
-    # Email менять не даём, чтобы не усложнять логику аутентификации

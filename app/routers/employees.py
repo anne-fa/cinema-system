@@ -94,3 +94,13 @@ def create_shift(payload: ShiftCreate, db: Session = Depends(get_db)):
 @router.get("/shifts", response_model=list[ShiftRead])
 def list_shifts(db: Session = Depends(get_db)):
     return db.query(Shift).all()
+
+
+@router.delete("/shifts/{shift_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_shift(shift_id: int, db: Session = Depends(get_db)):
+    shift = db.query(Shift).get(shift_id)
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    db.delete(shift)
+    db.commit()
+    return None

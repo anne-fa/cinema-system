@@ -15,7 +15,6 @@ def has_conflict(db: Session, hall_id: int, start: datetime, end: datetime, excl
     q = db.query(SessionModel).filter(SessionModel.hall_id == hall_id)
     if exclude_id:
         q = q.filter(SessionModel.id != exclude_id)
-    # Пересечение интервалов (start < existing_end and end > existing_start)
     q = q.filter(SessionModel.start_time < end, SessionModel.end_time > start)
     return db.query(q.exists()).scalar()
 
@@ -26,6 +25,8 @@ def create_session(payload: SessionCreate, db: Session = Depends(get_db)):
     hall = db.query(Hall).get(payload.hall_id)
     if not hall:
         raise HTTPException(status_code=400, detail="Hall not found")
+    if payload.ticket_price <= 0:
+        raise HTTPException(status_code=400, detail="Ticket price must be greater than zero")
 
     if has_conflict(db, payload.hall_id, payload.start_time, payload.end_time):
         raise HTTPException(status_code=409, detail="Session time conflicts with existing session in this hall")
@@ -49,6 +50,8 @@ def update_session(session_id: int, payload: SessionCreate, db: Session = Depend
     s = db.query(SessionModel).get(session_id)
     if not s:
         raise HTTPException(status_code=404, detail="Session not found")
+    if payload.ticket_price <= 0:
+        raise HTTPException(status_code=400, detail="Ticket price must be greater than zero")
 
     if has_conflict(db, payload.hall_id, payload.start_time, payload.end_time, exclude_id=session_id):
         raise HTTPException(status_code=409, detail="Session time conflicts with existing session in this hall")

@@ -41,20 +41,17 @@ function Cinemas({ onSelectCinema }) {
             {cinemas.length === 0 ? (
                 <div className="alert alert-info">Кинотеатры не найдены</div>
             ) : (
-                <div className="films-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+                <div className="cinemas-grid">
                     {cinemas.map((cinema) => (
                         <div
                             key={cinema.id}
-                            className="film-card"
+                            className="cinema-card"
                             onClick={() => onSelectCinema && onSelectCinema(cinema)}
                             style={{ cursor: onSelectCinema ? 'pointer' : 'default' }}
                         >
-                            <div className="film-poster" style={{ height: '200px' }}>
-                                <i className="fas fa-building"></i>
-                            </div>
-                            <div className="film-info">
-                                <h3 className="film-title">{cinema.name}</h3>
-                                <div className="film-meta" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
+                            <div className="cinema-body">
+                                <h3 className="cinema-title">{cinema.name}</h3>
+                                <div className="cinema-meta">
                                     <div><i className="fas fa-map-marker-alt"></i> {cinema.address}</div>
                                     {cinema.phone && (
                                         <div><i className="fas fa-phone"></i> {cinema.phone}</div>

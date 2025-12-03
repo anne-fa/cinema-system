@@ -79,7 +79,19 @@ function Sessions({ filmId, onSelectSession }) {
                                             {formatDateTime(session.start_time)}
                                         </div>
                                         <div className="session-details">
-                                            Зал {session.hall_id}
+                                            {session.cinema_name ? (
+                                                <>
+                                                    <div><strong>{session.cinema_name}</strong></div>
+                                                    {session.cinema_address && <div>{session.cinema_address}</div>}
+                                                    <div>Зал {session.hall_number ?? session.hall_id}</div>
+                                                    <div>Цена: {Number(session.ticket_price || 0).toFixed(2)} ₽</div>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <div>Зал {session.hall_id}</div>
+                                                    <div>Цена: {Number(session.ticket_price || 0).toFixed(2)} ₽</div>
+                                                </>
+                                            )}
                                         </div>
                                     </div>
                                     {onSelectSession && (
@@ -99,4 +111,3 @@ function Sessions({ filmId, onSelectSession }) {
         </div>
     );
 }
-
